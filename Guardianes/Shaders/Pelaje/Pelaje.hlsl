@@ -15,6 +15,7 @@
 //   _GD_PeloGravedad   xyz direccion de caida en mundo, w cuanto cuelgan las puntas
 //   _GD_ColorPelo, _GD_ColorPlata, _GD_ColorPiel   (lineales)
 //   _GD_PeloViento     xyz empuje del aire/movimiento en mundo (las puntas se van hacia atras)
+//   _GD_PielBrillo     suavidad que se suma a la de la piel desnuda (opcional: sin el, 0,3)
 
 #ifndef GD_PELAJE_HLSL
 #define GD_PELAJE_HLSL
@@ -26,6 +27,7 @@ float4 _GD_ColorPelo;
 float4 _GD_ColorPlata;
 float4 _GD_ColorPiel;
 float  _GD_PeloBorra;   // cuanto se oscurece el pelo de las capas cuando encima van mechones (0 nada)
+float  _GD_PielBrillo;  // suavidad que se suma a la de la piel desnuda (0: la de siempre, 0,3)
 
 #if !defined(SHADER_STAGE_RAY_TRACING) && ((SHADERPASS < SHADERPASS_RAYTRACING) || (SHADERPASS > SHADERPASS_RAY_TRACING_DEBUG))
 
@@ -118,8 +120,9 @@ void GD_AjustarSuperficie(FragInputs input, inout SurfaceData surfaceData, float
     surfaceData.baseColor = baseColor * lerp(profundidad, m.a, piel);
     surfaceData.ambientOcclusion *= lerp(lerp(0.35, 1.0, saturate(capa)), 1.0, piel);
     surfaceData.specularOcclusion *= lerp(0.5, 1.0, saturate(capa));
-    // El pelo brilla poco y de forma difusa; la piel de la cara y las palmas es algo grasa.
-    surfaceData.perceptualSmoothness = lerp(0.32 + capa * 0.12, 0.3, piel);
+    // El pelo brilla poco y de forma difusa; la piel de la cara y las palmas es algo grasa (cada juego
+    // dice cuanto mas con _GD_PielBrillo: la de un gorila, negra, se lee por su brillo).
+    surfaceData.perceptualSmoothness = lerp(0.32 + capa * 0.12, 0.3 + _GD_PielBrillo, piel);
 }
 
 #endif // GD_PELAJE_HLSL
