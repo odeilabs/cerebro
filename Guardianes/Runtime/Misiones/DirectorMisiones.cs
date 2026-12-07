@@ -320,8 +320,13 @@ namespace Guardianes.Misiones
 
         static float Lectura(string s) => Mathf.Clamp(2.2f + s.Length * 0.055f, 3f, 9f);
 
+        /// <summary>El juego esta en pausa (o en su menu): las cinematicas, los dialogos y las pantallas esperan.</summary>
+        protected static bool EnPausa => Time.timeScale == 0f;
+
         protected virtual void Update()
         {
+            // En pausa los dialogos no corren (si no, se leian solos detras del menu); al volver, sigue el que tocaba.
+            if (EnPausa) { if (_finDialogo > 0f) _finDialogo += Time.unscaledDeltaTime; return; }
             if (Hud == null || _dialogos.Count == 0 || Time.unscaledTime < _finDialogo) return;
             var l = _dialogos.Dequeue();
             float s = Rapido ? Mathf.Min(2.5f, Lectura(l)) : Lectura(l);
@@ -330,9 +335,14 @@ namespace Guardianes.Misiones
             _finDialogo = Time.unscaledTime + s + 0.3f;
         }
 
+        /// <summary>
+        /// Pasar una linea o una pantalla: Intro o Espacio, o A en el mando. Start no (es la pausa: saltaba y pausaba a la
+        /// vez), y en pausa nada (activar un boton del menu con Intro o A saltaba la linea de detras).
+        /// </summary>
         protected static bool Saltar() =>
-            (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame)) ||
-            (Gamepad.current != null && (Gamepad.current.startButton.wasPressedThisFrame || Gamepad.current.buttonSouth.wasPressedThisFrame));
+            !EnPausa &&
+            ((Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame)) ||
+             (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame));
 
         /// <summary>Lineas en el centro de la pantalla con la criatura quieta (Intro o Espacio las pasan).</summary>
         /// <summary>Lo que se oscurece la pantalla en las cinematicas (cada juego: con plano de cine, menos).</summary>
@@ -356,9 +366,21 @@ namespace Guardianes.Misiones
                     float s = Rapido ? 1.2f : Lectura(l) + 0.6f;
                     Hud.Narrar(l, s);
                     Debug.Log("[GD] Narra: " + l);
-                    float fin = Time.unscaledTime + s;
+                    // El tiempo de la linea solo corre fuera de la pausa (contaba en tiempo real y seguia con el menu
+                    // abierto); al volver, la linea se pinta otra vez con lo que le quedaba.
+                    float queda = s;
+                    bool pausado = false;
                     yield return null;
-                    while (Time.unscaledTime < fin && !Saltar()) yield return null;
+                    while (queda > 0f && !Saltar())
+                    {
+                        if (EnPausa) pausado = true;
+                        else
+                        {
+                            if (pausado) { pausado = false; Hud.Narrar(l, queda); }
+                            queda -= Time.unscaledDeltaTime;
+                        }
+                        yield return null;
+                    }
                 }
                 Hud.Narrar("", 0f);
             }
@@ -471,8 +493,12 @@ namespace Guardianes.Misiones
         {
             yield return new WaitForSecondsRealtime(Rapido ? 1.5f : 2.5f);
             if (Rapido) yield break;
-            float hasta = Time.unscaledTime + esperaPantalla;
-            while (Time.unscaledTime < hasta && !Saltar()) yield return null;
+            float queda = esperaPantalla;
+            while (queda > 0f && !Saltar())
+            {
+                if (!EnPausa) queda -= Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         void LimpiarEscenario()

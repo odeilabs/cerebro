@@ -15,16 +15,23 @@ namespace Guardianes.Juego
         static readonly Dictionary<string, Dictionary<string, string>> _tablas = new Dictionary<string, Dictionary<string, string>>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reiniciar() => _tablas.Clear();
+        static void Reiniciar() { _tablas.Clear(); Despues = null; }
+
+        /// <summary>
+        /// Lo que cada juego hace con el texto ya traducido (opcional): p. ej. cambiar las teclas escritas en el texto
+        /// («Furia (G)») por las que tenga puestas el jugador o las del mando. Se aplica en T, asi que en F va sobre la
+        /// plantilla y no toca lo que se rellena en sus huecos. Tiene que ser barato: T se llama en cada fotograma.
+        /// </summary>
+        public static System.Func<string, string> Despues;
 
         /// <summary>El texto en el idioma del jugador (o el espanol si no esta traducido).</summary>
         public static string T(string es)
         {
             if (string.IsNullOrEmpty(es)) return es;
             string idioma = OpcionesJuego.Idioma;
-            if (string.IsNullOrEmpty(idioma) || idioma == "es") return es;
-            var tabla = Tabla(idioma);
-            return tabla.TryGetValue(es, out var t) ? t : es;
+            string t = es;
+            if (!string.IsNullOrEmpty(idioma) && idioma != "es" && Tabla(idioma).TryGetValue(es, out var tr)) t = tr;
+            return Despues != null ? Despues(t) : t;
         }
 
         /// <summary>Una plantilla con huecos ({0}, {1}...) traducida y rellena.</summary>
